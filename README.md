@@ -1,6 +1,6 @@
 # Xedge for Zephyr
 
-Build your device's web interface and connected services with [Xedge](https://realtimelogic.com/products/xedge/) for Zephyr. [Xedge](https://realtimelogic.com/products/xedge/) brings the [Barracuda App Server](https://realtimelogic.com/products/barracuda-application-server/) (BAS), Lua runtime, and a browser-based integrated development environment (IDE) to Zephyr. Keep hardware control in C and develop your applications in Lua from the browser, without reflashing firmware for each application change.
+Build your device's web interface and connected services with [Xedge](https://realtimelogic.com/products/xedge/) for Zephyr. This port combines the [Barracuda App Server](https://realtimelogic.com/products/barracuda-application-server/) (BAS), Lua runtime, and a browser-based integrated development environment (IDE). Keep hardware control in C and develop your applications in Lua from the browser, without reflashing firmware for each application change.
 
 Xedge includes Ethernet, IPv4/IPv6, SharkSSL HTTPS, asynchronous sockets, UDP, MQTT, Modbus, OPC UA, and Internet time synchronization.
 
@@ -111,7 +111,7 @@ Rebuild your target after updating. Use the recorded dependency commits to keep 
 
 #### 3. Embedded resources are built automatically
 
-The firmware build packages the BAS-Resources submodule's Lua modules and browser interface into a ZIP, then generates `XedgeZip.c` inside that target's build directory. Source changes trigger regeneration. There is no manual copy step, and separate builds do not overwrite each other's resources.
+The firmware build packages the BAS-Resources submodule's Lua modules and browser interface into a ZIP, then generates `XedgeZip.c` inside that target's build directory. Source changes trigger regeneration. Each target keeps its own generated resources.
 
 Resource generation selects the Lua TPM module for your [key-protection backend](#tpm). `CONFIG_XEDGE_PSA=y` packages `BAS-Resources/src/mako/.lua/psatpm.lua` as `tpm.lua`; other builds use softTPM. A compile-time check catches a backend mismatch. JavaScript and CSS are packaged without minification.
 
@@ -191,13 +191,13 @@ Then open [the simulator IDE](http://10.200.200.2/rtl/).
 
 ### Storage and startup
 
-The first boot formats empty simulated flash as LittleFS and mounts it at `/xedge`. Keep the flash backing file and use the same run directory to retain applications and settings across restarts. A missing `xcfg.bin` message disappears after you save Xedge settings.
+The first boot formats empty simulated flash as LittleFS and mounts it at `/xedge`. Keep the flash backing file and use the same run directory to retain applications and settings across restarts. Saving Xedge settings creates `xcfg.bin`.
 
 The application obtains the time from `pool.ntp.org` using SNTP. If time synchronization fails, check the host routing, DNS, and outbound UDP port 123. Accurate time is needed for certificate validation. The simulator uses test entropy and is intended for development.
 
 ## Running Lua Applications
 
-Open `http://<device-ip>/rtl/`, using the address printed by the board's serial console or `10.200.200.2` for the simulator. The browser IDE lets you edit files and start or stop applications on the device. Files saved in the disk filesystem are stored under `/xedge` in LittleFS.
+Open `http://<device-ip>/rtl/`, using the address printed by the board's serial console or `10.200.200.2` for the simulator.
 
 ### Create your first web application
 
@@ -257,15 +257,17 @@ SharkSSL provides TLS in both builds. The default builds use native SharkSSL cry
 
 ### Default builds: softTPM
 
-The standard builds use softTPM with native SharkSSL. See the [softTPM manual](https://realtimelogic.com/ba/doc/en/SoftTPM.html) for its key-derivation and protection model.
+See the [softTPM manual](https://realtimelogic.com/ba/doc/en/SoftTPM.html) for its key-derivation and protection model.
 
-**Before production, replace the example product secret.** The host ships with example [key material](BAS/examples/xedge/src/EncryptionKey.h). Supply your own generated header through `XEDGE_SOFTTPM_KEY_HEADER`, as described in the [BAS build guide](BAS/doc/compiling.md#xedge-rtos), and provide stable per-device input through `xedgeOpenAUX()`. Follow the [softTPM integration guide](https://realtimelogic.com/ba/examples/xedge/readme.html#TPM) to protect those inputs and plan key retention. The simulator's test entropy is for development only.
+**Before production, replace the example product secret.** The host ships with example [key material](BAS/examples/xedge/src/EncryptionKey.h). Supply your own generated header through `XEDGE_SOFTTPM_KEY_HEADER`, as described in the [BAS build guide](BAS/doc/compiling.md#xedge-rtos), and provide stable per-device input through `xedgeOpenAUX()`. Follow the [softTPM integration guide](https://realtimelogic.com/ba/examples/xedge/readme.html#TPM) to protect those inputs and plan key retention.
 
 ### Freedom FRDM-RW612: PSA with hardware isolation
 
 The FRDM-RW612 profile adds hardware-enforced separation between the application and its private keys. It uses the Platform Security Architecture (PSA) Crypto API through Trusted Firmware-M (TF-M). The [RW612's Arm TrustZone hardware](https://www.nxp.com/products/RW612) isolates TF-M from the Zephyr/Xedge application. TF-M manages persistent signing keys in its secure storage and performs private-key operations on the application's behalf. Xedge receives key identifiers and public information; the private signing-key bytes remain in the secure environment. See [Zephyr's TF-M key-management overview](https://docs.zephyrproject.org/latest/services/tfm/overview.html#key-management-and-derivation).
 
 The board profile enables `CONFIG_XEDGE_PSA=y`, builds TF-M alongside Xedge, and automatically selects the matching PSA Lua module. Your application uses `ba.tpm` for private-key operations, and Xedge's automatic certificate enrollment and renewal use the same protected keys. This includes [SharkCA certificates for local networks](doc/mdns.md#configure-sharkca-certificates). Follow the [FRDM-RW612 guide](doc/frdm-rw612.md#build) to build and flash `tfm_merged.hex`, which contains the bootloader, secure firmware, and Xedge.
+
+Post-quantum cryptography (PQC) is disabled for this profile (`SHARKSSL_ENABLE_PQC=0`) due to limitations in NXP's TF-M/PSA provider, which lacks the ML-KEM interface required by SharkSSL. See [TLS algorithm support](doc/frdm-rw612.md#tls-algorithm-support).
 
 By default, this profile encrypts settings with a persistent device root stored by TF-M. Preserve that root, the signing keys, and `/xedge` across updates. See [Preserve keys and settings](doc/frdm-rw612.md#preserve-keys-and-settings) before changing the storage layout or key-protection backend.
 
@@ -275,10 +277,9 @@ The example uses NXP's development boot keys. Provision production boot keys and
 
 You can configure `ba.tpm.globalkey()` to derive the same encryption keys on every device in a product family. This lets those devices decrypt shared configuration data while `ba.tpm.uniquekey()` remains device-specific. It requires a firmware configuration change and provisioning a shared secret before Xedge starts.
 
-1. In [zephyr/CMakeLists.txt](zephyr/CMakeLists.txt), change `BA_PSA_GLOBALKEY_USE_DEVICE_ROOT=1` to `BA_PSA_GLOBALKEY_USE_DEVICE_ROOT=0` inside the `CONFIG_XEDGE_PSA` block. The integer option accepts `0` for a separately provisioned global root or `1` for the automatic device root. This build definition applies to both BAS and the Xedge host.
-2. Generate one cryptographically random **32-byte secret** for the product family. Install that same secret in each device's TF-M persistent key store as global-root key ID `1`, using the provider's secure provisioning process or a trusted native `psa_import_key()` integration. Use the key type, algorithm, usage permissions, and storage location specified in the [shared-root provisioning instructions](https://realtimelogic.com/ba/doc/en/C/reference/html/PSAIntegration.html#psa-shared-root). Keep the secret out of application source and Lua files. BAS requires this root to exist; it does not generate a shared root automatically.
-3. Leave key ID `2` for BAS to generate an independent device root on each device. Rebuild and flash using the [RW612 board guide](doc/frdm-rw612.md#build), with the global root provisioned before the first normal Xedge startup. Preserve both roots and `/xedge` during subsequent updates.
-4. Use the same derivation settings, string key name, and requested length in bytes (an integer) for each `globalkey()` call that must match across devices. This profile uses HKDF-SHA-512. Verify that two provisioned devices can read the shared encrypted data, including after a restart.
+In [zephyr/CMakeLists.txt](zephyr/CMakeLists.txt), change `BA_PSA_GLOBALKEY_USE_DEVICE_ROOT=1` to `BA_PSA_GLOBALKEY_USE_DEVICE_ROOT=0` inside the `CONFIG_XEDGE_PSA` block. The integer option accepts `0` for a separately provisioned global root or `1` for the automatic device root. This build definition applies to both BAS and the Xedge host; the profile uses HKDF-SHA-512.
+
+Follow the [shared-root provisioning instructions](https://realtimelogic.com/ba/doc/en/C/reference/html/PSAIntegration.html#psa-shared-root) for the secret, key IDs, attributes, and matching derivation settings. Rebuild and flash using the [RW612 board guide](doc/frdm-rw612.md#build). The global root must be provisioned before the first normal Xedge startup. Preserve both roots and `/xedge` during updates. Verify that two provisioned devices can read the shared encrypted data, including after a restart.
 
 Xedge's `xcfg.bin` encryption also uses `globalkey()`. Recover existing settings while their original root is available and migrate them before switching; changing roots does not re-encrypt saved data automatically. Sharing the global root does not copy TLS signing keys or certificates between devices.
 

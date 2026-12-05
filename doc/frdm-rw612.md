@@ -102,7 +102,13 @@ Flash and PSRAM share the FlexSPI controller. This board allocates BAS thread st
 
 `xedgeInitPsa()` initializes the PSA client before Xedge uses cryptography. The existing generic BAS bindings create a persistent device root on first use. This example sets `BA_PSA_GLOBALKEY_USE_DEVICE_ROOT=1`, so both `globalkey()` and `uniquekey()` use that root. Xedge still encrypts `xcfg.bin` through `globalkey()`, but the resulting configuration is device-specific. A missing root is recreated; data encrypted under the previous root cannot be recovered from its name.
 
-Named signing keys use the default PSA key location in TF-M. Lua applications receive key identifiers and public information; the private signing-key bytes stay in the secure environment. Secret derivation uses HKDF-SHA-512. The TF-M configuration enables HKDF Extract and Expand for TLS 1.3 and PBKDF2-HMAC for SharkCA registration proofs. ChaCha20/Poly1305 and Brainpool curves are disabled to match NXP's provider configuration.
+Named signing keys use the default PSA key location in TF-M. Lua applications receive key identifiers and public information; the private signing-key bytes stay in the secure environment. Secret derivation uses HKDF-SHA-512. The TF-M configuration enables HKDF Extract and Expand for TLS 1.3 and PBKDF2-HMAC for SharkCA registration proofs.
+
+## TLS algorithm support
+
+Post-quantum cryptography (PQC) is disabled due to limitations in NXP's TF-M/PSA provider. It does not expose the ML-KEM key-generation, encapsulation, and decapsulation operations required for SharkSSL's PQC key exchange. The RW612 PSA block in [XedgeInit/CMakeLists.txt](../XedgeInit/CMakeLists.txt) sets `SHARKSSL_ENABLE_PQC=0`; keep this override when updating BAS with this provider. The setting applies only to this board's PSA profile. TLS 1.2 and TLS 1.3 use the provider's supported classical algorithms.
+
+ChaCha20/Poly1305 and Brainpool curves are also disabled to match NXP's provider configuration.
 
 ## Size the cryptographic resources
 

@@ -156,6 +156,7 @@ compilation or the editor page as a hardware-runtime pass.
 - Keep writable files at `/xedge` separate from firmware/resources. Match LittleFS cache sizes in Kconfig and devicetree. Keep the external resource partition and linker region consistent.
 - Keep DNS socket-service priority above BAS thread priorities. Current values are 2 and 5 respectively; smaller Zephyr numbers mean higher priority.
 - On RW612, keep `CONFIG_ARM_NONSECURE_PREEMPTIBLE_SECURE_CALLS=n`. Use Zephyr's TF-M dispatcher to prevent thread switches during PSA calls while leaving interrupts enabled. Keep this setting board-specific.
+- Keep `SHARKSSL_ENABLE_PQC=0` in the RW612 PSA CMake block. NXP's TF-M/PSA provider lacks the ML-KEM interface required for PQC. Preserve this board-specific override when updating BAS; see [TLS algorithm support](doc/frdm-rw612.md#tls-algorithm-support).
 - Keep the shared native mDNS responder, resolver, and dynamic hostname settings enabled for every board and the simulator. Register `ba.createmdns` before releasing `xedge_ready`; keep the separate BAS responder disabled. There is one active Lua instance per device, owned by Xedge for named SharkCA certificates. See [Local names and SharkCA](doc/mdns.md) for the public API and setup, and [Adding a board](doc/adding-boards.md#2-add-a-board-configuration-and-overlay) for DNS ordering, stack sizing, and dispatcher compatibility.
 
 ## Checking changes

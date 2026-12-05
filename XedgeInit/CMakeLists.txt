@@ -14,6 +14,8 @@ if(CONFIG_BOARD_FRDM_RW612 AND CONFIG_XEDGE_PSA)
     -DTFM_EXTRA_CONFIG_PATH=${CMAKE_CURRENT_SOURCE_DIR}/tfm/frdm_rw612/config.cmake)
   # Match the algorithms enabled by NXP's TF-M crypto configuration.
   zephyr_compile_definitions(
+    # NXP's TF-M provider lacks the PSA ML-KEM interface required for PQC.
+    SHARKSSL_ENABLE_PQC=0
     SHARKSSL_USE_CHACHA20=0
     SHARKSSL_USE_POLY1305=0
     SHARKSSL_ECC_USE_BRAINPOOLP256R1=0
