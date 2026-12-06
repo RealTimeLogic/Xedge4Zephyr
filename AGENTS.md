@@ -119,11 +119,17 @@ Follow the [common setup](README.md#creating-a-workspace) to install dependencie
 Confirm application and module paths in `CMakeCache.txt` when multiple checkouts exist. Keep BAS and BAS-Resources revisions together so the Lua runtime and packaged resources match. The resource generator verifies the selected TPM module and adds a compile-time backend guard.
 
 Keep OPC UA enabled in both resource generation and native compilation:
-`scripts/build_resources.py` selects `BA_ENABLE_LUA_OPCUA=1`,
+`scripts/build_resources.py` selects minimal `BA_ENABLE_LUA_OPCUA=3`,
 `zephyr/Resources.cmake` tracks `BAS-Resources/src/opcua`, and
 `zephyr/CMakeLists.txt` supplies the same feature macro to BAS and Xedge.
 The existing Xedge host then registers the native `opcua_ns0` module. Do not
 add a second registration or edit either submodule to enable this feature.
+The generator checks the exact `opcua-min.txt` file set and guards the native
+selector. Track the shared packaging helpers and `xlua` as resource inputs;
+the shared packager restores the Linux tool's executable permission before
+probing it. Lua minification defaults to enabled; `BAS_MINIFY_LUA=no` retains
+original Lua for debugging. Native targets retain portable C crypto; RW612
+continues using its PSA provider.
 Do not infer PSA certificate-workflow compatibility from resource inclusion;
 its legacy key API remains a separate integration issue.
 

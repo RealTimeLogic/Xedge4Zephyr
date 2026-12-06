@@ -77,7 +77,7 @@ zephyr_compile_definitions(
   BA_ALLOCATOR=BA_ALLOCATOR_DLMALLOC
   BA_ENABLE_EMBEDDED_CA=1
   # Match the OPC UA Lua resources and register the native address-space reader.
-  BA_ENABLE_LUA_OPCUA=1
+  BA_ENABLE_LUA_OPCUA=3
   # ba.createmdns uses Zephyr's responder through XedgeInit/src/mdns.c.
   BA_ENABLE_MDNS=0
   BA_ENABLE_MDNS_LUA=0

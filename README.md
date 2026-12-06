@@ -115,7 +115,16 @@ The firmware build packages the BAS-Resources submodule's Lua modules and browse
 
 Resource generation selects the Lua TPM module for your [key-protection backend](#tpm). `CONFIG_XEDGE_PSA=y` packages `BAS-Resources/src/mako/.lua/psatpm.lua` as `tpm.lua`; other builds use softTPM. A compile-time check catches a backend mismatch. JavaScript and CSS are packaged without minification.
 
-OPC UA is enabled for all Xedge targets: the build includes the `src/opcua` Lua modules and sets `BA_ENABLE_LUA_OPCUA=1` for BAS and Xedge's native address-space support. Changes to OPC UA sources trigger resource regeneration. The bundled OPC UA certificate setup uses `ba.create.key`, which is unavailable in PSA builds; use a softTPM target for that workflow. Xedge's automatic HTTPS certificates use `ba.tpm` and support both backends.
+Minimal OPC UA is enabled for all Xedge targets: the build selects the matching
+Lua modules and `BA_ENABLE_LUA_OPCUA=3` for native address-space support.
+It supports discovery, secure sessions, browsing, reads, and writes;
+subscriptions and methods require a full-profile build. Changes to OPC UA
+sources, profile masks, or packaging helpers regenerate the resources.
+Lua is minified by default; set `BAS_MINIFY_LUA=no` before building for
+source-level debugging. Native targets retain portable C crypto; RW612 uses PSA.
+The bundled OPC UA certificate setup uses `ba.create.key`, which is unavailable
+in PSA builds; use a softTPM target for that workflow. Xedge's automatic HTTPS
+certificates use `ba.tpm` and support both backends.
 
 The module always compiles BAS and Xedge with `BA_ENABLE_EMBEDDED_CA=1`. The certificate authority (CA) roots for outgoing TLS connections come from `BAS/inc/cacert.h`; the resource ZIP omits `cacert.shark`. Updating the compiled CA roots requires a firmware rebuild. Edit the resource sources rather than the generated C file.
 

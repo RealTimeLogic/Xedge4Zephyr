@@ -18,6 +18,11 @@ add_custom_command(OUTPUT "${XEDGE_RESOURCE_FILE}"
   DEPENDS ${xedge_resource_inputs} "${CMAKE_CURRENT_LIST_FILE}"
     "${xedge_source}/scripts/build_resources.py"
     "${xedge_source}/BAS-Resources/build/Xedge.sh"
+    "${xedge_source}/BAS-Resources/build/copy-opcua.sh"
+    "${xedge_source}/BAS-Resources/build/opcua-min.txt"
+    "${xedge_source}/BAS-Resources/build/resource-zip.sh"
+    "${xedge_source}/BAS-Resources/build/luapack.lua"
+    "${xedge_source}/BAS-Resources/tools/linux/xlua"
     "${xedge_source}/BAS/tools/bin2c.c"
   VERBATIM)
 add_custom_target(xedge_resources DEPENDS "${XEDGE_RESOURCE_FILE}")
