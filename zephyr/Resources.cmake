@@ -6,6 +6,7 @@ if(CONFIG_XEDGE_PSA)
 endif()
 set(XEDGE_RESOURCE_FILE "${CMAKE_CURRENT_BINARY_DIR}/resources/${xedge_psa}/XedgeZip.c")
 file(GLOB_RECURSE xedge_resource_inputs CONFIGURE_DEPENDS
+  "${xedge_source}/BAS-Resources/build/xedgezip.lua"
   "${xedge_source}/BAS-Resources/src/core/*"
   "${xedge_source}/BAS-Resources/src/xedge/*"
   "${xedge_source}/BAS-Resources/src/opcua/*")

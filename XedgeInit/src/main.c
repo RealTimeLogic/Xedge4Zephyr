@@ -41,6 +41,59 @@ int xedgeInitPsa(void)
 {
    return (int)psa_crypto_init();
 }
+#else
+#if defined(CONFIG_ENTROPY_MCUX_TRNG) && \
+    DT_NODE_HAS_COMPAT(DT_CHOSEN(zephyr_entropy), nxp_kinetis_trng)
+#include <fsl_trng.h>
+#define XEDGE_MCUX_TRNG ((TRNG_Type*)DT_REG_ADDR(DT_CHOSEN(zephyr_entropy)))
+#endif
+
+struct EntropyRead
+{
+   U8* buf;
+   U16 len;
+};
+
+/* A driver can wait indefinitely for hardware readiness. Startup runs
+ * once on these single-core targets, with the system clock running.
+ */
+static void entropyTimeout(struct k_timer* timer)
+{
+   struct EntropyRead* read = k_timer_user_data_get(timer);
+   sharkssl_clear(read->buf, read->len);
+   LOG_ERR("Startup entropy timeout");
+   k_panic();
+}
+
+static K_TIMER_DEFINE(entropyTimer, entropyTimeout, NULL);
+
+/* Native Xedge calls this before opening the resource ZIP or starting Lua. */
+void xedgeGetEntropy(U8* buf, U16 len)
+{
+   const struct device* entropy = DEVICE_DT_GET(DT_CHOSEN(zephyr_entropy));
+   struct EntropyRead read = { buf, len };
+   int status = -1;
+   if(device_is_ready(entropy))
+   {
+      k_timer_user_data_set(&entropyTimer, &read);
+      k_timer_start(&entropyTimer, K_SECONDS(5), K_NO_WAIT);
+#ifdef XEDGE_MCUX_TRNG
+      /* Zephyr's MCUX driver initializes the TRNG, but only asserts the
+       * read status. Check the HAL result even with CONFIG_ASSERT off. */
+      status = TRNG_GetRandomData(XEDGE_MCUX_TRNG, buf, len);
+#else
+      status = entropy_get_entropy(entropy, buf, len);
+#endif
+      k_timer_stop(&entropyTimer);
+      k_timer_user_data_set(&entropyTimer, NULL);
+   }
+   if(status)
+   {
+      sharkssl_clear(buf, len);
+      LOG_ERR("Cannot obtain startup entropy");
+      k_panic();
+   }
+}
 #endif
 
 // dlmalloc initialization. Enabled by default.
@@ -136,8 +189,9 @@ static void xedge_server_thread(void *arg1, void *arg2, void *arg3)
 
     LOG_INF("Starting the Xedge main loop");
     barracuda();
-    // Above should not return
+    /* Startup can fail before xedgeOpenAUX signals xedge_ready. */
     LOG_ERR("barracuda() returned unexpectedly!");
+    k_panic();
 }
 
 
@@ -211,23 +265,19 @@ int main(void)
     LOG_INF("Xedge - dlmalloc initialized - heap size: %d bytes", sizeof(heap_pool));
 #endif
     /* Initialize cryptography before TLS or key-generation work starts. */
-#if defined(CONFIG_XEDGE_PSA)
+#if SHARKSSL_PSA_CONSUMER
     if (sharkssl_entropy() != 0)
     {
         LOG_ERR("Cannot initialize PSA cryptography");
         k_panic();
     }
-#else
-    const struct device *entropy = DEVICE_DT_GET(DT_CHOSEN(zephyr_entropy));
-    uint8_t seed[48];
-    if (!device_is_ready(entropy) ||
-        entropy_get_entropy(entropy, (uint8_t *)seed, sizeof(seed)) != 0)
-    {
-        LOG_ERR("Cannot obtain startup entropy");
-        k_panic();
-    }
-    int seeded = sharkssl_entropyEx(seed, sizeof(seed));
-    memset(seed, 0, sizeof(seed));
+#elif !defined(XEDGE_USE_DEFAULT_ENTROPY)
+    /* Older BAS releases do not seed native SharkSSL in barracuda(). */
+    U8 seed[48];
+    int seeded;
+    xedgeGetEntropy(seed, sizeof(seed));
+    seeded = sharkssl_entropyEx(seed, sizeof(seed));
+    sharkssl_clear(seed, sizeof(seed));
     if (seeded != 0)
     {
         LOG_ERR("Cannot seed SharkSSL");

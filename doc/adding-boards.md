@@ -34,6 +34,17 @@ Use the `.conf` file for:
 
 Use the `.overlay` for memory regions, devices, pins, flash partitions, and the LittleFS mount at `/xedge`. Keep simulator-only FUSE, simulated flash, static addresses, and test entropy in the simulator configuration.
 
+For native SharkSSL, select the board's entropy device with `zephyr,entropy`.
+The [startup hook](../XedgeInit/src/main.c) must fill all requested bytes
+(currently 48) before returning. It clears the buffer and stops startup on a
+read error or a five-second timeout. The i.MX RT boards check the NXP TRNG
+read status directly even when Zephyr assertions are disabled. PSA builds use
+`xedgeInitPsa()` instead.
+
+Current BAS calls `xedgeGetEntropy()` from `barracuda()`. The startup code
+seeds SharkSSL itself only with older BAS versions that lack
+`XEDGE_USE_DEFAULT_ENTROPY`. Leave this macro at its BAS default.
+
 Match `CONFIG_FS_LITTLEFS_CACHE_SIZE` to the overlay's `cache-size` so Zephyr allocates enough cache memory for the configured number of open files. The existing hardware configurations use 256 bytes for both.
 
 Keep settings specific to the new board in its files. Shared settings belong in [XedgeInit/prj.conf](../XedgeInit/prj.conf) and Xedge option definitions in [zephyr/Kconfig](../zephyr/Kconfig).
